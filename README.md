@@ -39,9 +39,26 @@ git clone https://github.com/SirHopsy/ComfyUI-H3-RefMod-Timeline
 
 The node is called "H3 RefMod Timeline" and is under MiniMax-H3 / timeline.
 
-## Example workflow
+## Example workflows
 
-`example_workflows/H3 RefMod Timeline.json` is a complete workflow with three demo scenes, a turbo switch and a RefMod loader. It also shows up in ComfyUI's template browser under this node pack. Its read-me note lists the model files with download links. Besides this node and ComfyUI-MiniMaxH3Mod it uses ComfyUI-KJNodes (Set and Get, live preview, an optional SageAttention patch) and rgthree-comfy (Power Lora Loader).
+The `example_workflows` folder has three workflows. They also show up in ComfyUI's template browser under this node pack.
+
+- `H3 RefMod Timeline.json`: the timeline node wired to the H3 model, a RefMod loader, a 4 step turbo LoRA and the sampler, with one empty scene to start from. Pick your own RefMod in the loader, since the one named there is not included. Besides this node and ComfyUI-MiniMaxH3Mod it uses ComfyUI-KJNodes (Set and Get, live preview, the SageAttention patch), rgthree-comfy (Power Lora Loader) and ComfyUI-Pixaroma (Save Video). The SageAttention patch needs sageattention installed; bypass it if you do not have it. The model loaders look in an `H3` subfolder, so point them at wherever your files are.
+- `MM RefMod Image Pack - by LoRAtech.json`: makes a RefMod file from 5 to 8 photos of a character, in seconds and without training. Needs ComfyUI-MiniMaxH3Mod.
+- `MM RefMod T2V - by LoRAtech.json`: a single-clip RefMod text to video workflow, without the timeline node, for comparison or for quick one-shot clips. Needs ComfyUI-MiniMaxH3Mod, ComfyUI-KJNodes, rgthree-comfy and ComfyUI-VideoHelperSuite.
+
+## Models
+
+These are the official MiniMax H3 files from Comfy-Org. Put each in the folder shown and restart ComfyUI.
+
+- Diffusion model (`models/diffusion_models`): [minimax_h3_ref2va_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors)
+- Text encoder (`models/text_encoders`): [qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors)
+- Video VAE (`models/vae`): [minimax_h3_video_vae_fp16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_fp16.safetensors)
+- Audio VAE (`models/vae`): [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors)
+- Turbo LoRA, optional (`models/loras`): [minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors)
+- Live preview decoder, optional (`models/vae_approx`): [taeh3.safetensors](https://huggingface.co/Kijai/MiniMax-H3-TAE/resolve/main/vae_approx/taeh3.safetensors)
+
+RefMods go in `models/refmods`.
 
 ## Wiring
 

@@ -1372,13 +1372,13 @@
       "widgets_values": [
         "9:16 (Portrait)",
         0.6,
-        "{\"style\":\"live_action\",\"refmods_off\":false,\"world\":\"\",\"soundscape\":\"\",\"music\":\"\",\"cast\":[{\"name\":\"Mika\",\"outfit\":\"\",\"mod\":\"vanellope_example\"}],\"scenes\":[{\"length\":10,\"words\":\"\",\"cast\":[1],\"dialogue\":[],\"picture\":null,\"fit\":\"cut\",\"x\":0.5,\"y\":0.5,\"cut\":false,\"keep\":false,\"off\":false,\"mods\":[\"people/Jovana_BlackSkirtNaked\",\"vanellope_example\"]}],\"custom_w\":576,\"custom_h\":1024,\"window\":0,\"preroll\":0,\"picmod\":0.5,\"keep_blend\":1,\"orient\":\"portrait\",\"stash\":{\"people/Jovana_BlackSkirtNaked\":{\"name\":\"Jovana\",\"outfit\":\"\"}}}",
+        "{\"style\":\"live_action\",\"refmods_off\":false,\"world\":\"\",\"soundscape\":\"\",\"music\":\"\",\"cast\":[{\"name\":\"Mika\",\"outfit\":\"\",\"mod\":\"vanellope_example\"}],\"scenes\":[{\"length\":10,\"words\":\"\",\"cast\":[1],\"dialogue\":[],\"picture\":null,\"fit\":\"cut\",\"x\":0.5,\"y\":0.5,\"cut\":false,\"keep\":false,\"off\":false,\"mods\":[\"vanellope_example\"]}],\"custom_w\":576,\"custom_h\":1024,\"window\":0,\"preroll\":0,\"picmod\":0.5,\"keep_blend\":1,\"orient\":\"portrait\",\"stash\":{}}",
         ""
       ],
       "widgets_values_named": {
         "aspect_ratio": "9:16 (Portrait)",
         "megapixels": 0.6,
-        "timeline": "{\"style\":\"live_action\",\"refmods_off\":false,\"world\":\"\",\"soundscape\":\"\",\"music\":\"\",\"cast\":[{\"name\":\"Mika\",\"outfit\":\"\",\"mod\":\"vanellope_example\"}],\"scenes\":[{\"length\":10,\"words\":\"\",\"cast\":[1],\"dialogue\":[],\"picture\":null,\"fit\":\"cut\",\"x\":0.5,\"y\":0.5,\"cut\":false,\"keep\":false,\"off\":false,\"mods\":[\"people/Jovana_BlackSkirtNaked\",\"vanellope_example\"]}],\"custom_w\":576,\"custom_h\":1024,\"window\":0,\"preroll\":0,\"picmod\":0.5,\"keep_blend\":1,\"orient\":\"portrait\",\"stash\":{\"people/Jovana_BlackSkirtNaked\":{\"name\":\"Jovana\",\"outfit\":\"\"}}}",
+        "timeline": "{\"style\":\"live_action\",\"refmods_off\":false,\"world\":\"\",\"soundscape\":\"\",\"music\":\"\",\"cast\":[{\"name\":\"Mika\",\"outfit\":\"\",\"mod\":\"vanellope_example\"}],\"scenes\":[{\"length\":10,\"words\":\"\",\"cast\":[1],\"dialogue\":[],\"picture\":null,\"fit\":\"cut\",\"x\":0.5,\"y\":0.5,\"cut\":false,\"keep\":false,\"off\":false,\"mods\":[\"vanellope_example\"]}],\"custom_w\":576,\"custom_h\":1024,\"window\":0,\"preroll\":0,\"picmod\":0.5,\"keep_blend\":1,\"orient\":\"portrait\",\"stash\":{}}",
         "h3_refmod_timeline_ui": ""
       },
       "color": "#23262e",
@@ -1424,26 +1424,6 @@
         "aux_id": "pixaroma/ComfyUI-Pixaroma",
         "ver": "396c712be926bddaf67979c542ed1d0aeb103e49",
         "Node name for S&R": "PixaromaSaveVideo",
-        "pixSvLastRun": {
-          "filename": "Video_2026-11-29_014.mp4",
-          "subfolder": "",
-          "type": "output",
-          "token": "",
-          "status": {
-            "saved": 1,
-            "folder": "F:\\ComfyUI\\ComfyUI\\ComfyUI-Easy-Install\\ComfyUI\\output",
-            "w": 576,
-            "h": 1024,
-            "frames": 124,
-            "fps": 24,
-            "duration": 5.17,
-            "format": "mp4",
-            "depth": "8-bit",
-            "crf": 19,
-            "inside_output": true,
-            "saved_to_disk": true
-          }
-        },
         "saveVideoState": "{\"version\":1,\"folder\":\"\",\"pattern\":\"Video_%date:yyyy-MM-dd%_%counter%\",\"format\":\"mp4\",\"quality\":75,\"rateMode\":\"quality\",\"bitrateMbps\":20,\"encoder\":\"cpu\",\"bitDepth\":10,\"trimToAudio\":false,\"audioFadeMs\":0,\"embedWorkflow\":true,\"civitaiMeta\":false,\"saveOnRun\":true,\"dateStyle\":\"yyyy-MM-dd\",\"counterDigits\":3,\"folded\":false,\"hideBarWhenFolded\":false,\"showOpen\":true,\"showDownload\":true,\"showFolder\":true,\"showMp4\":true,\"showMp4Hq\":true}"
       },
       "widgets_values": [
