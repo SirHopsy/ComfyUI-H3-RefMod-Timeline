@@ -1,0 +1,18 @@
+[project]
+name = "comfyui-h3-refmod-timeline"
+version = "0.1.0"
+description = "Tell one long MiniMax H3 video as a timeline of scenes, with RefMod characters, written in the official H3 prompt format."
+license = { file = "LICENSE" }
+readme = "README.md"
+dependencies = []
+requires-python = ">=3.10"
+
+[project.urls]
+Repository = "https://github.com/SirHopsy/ComfyUI-H3-RefMod-Timeline"
+Documentation = "https://github.com/SirHopsy/ComfyUI-H3-RefMod-Timeline#readme"
+"Bug Tracker" = "https://github.com/SirHopsy/ComfyUI-H3-RefMod-Timeline/issues"
+
+[tool.comfy]
+# Must match the publisher ID on your Comfy Registry profile (registry IDs are lower case).
+PublisherId = "sirhopsy"
+DisplayName = "H3 RefMod Timeline"

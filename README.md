@@ -1,1 +1,117 @@
 # ComfyUI-H3-RefMod-Timeline
+
+A ComfyUI node for making one longer MiniMax H3 video out of several scenes, with RefMod characters.
+
+You write the video as a timeline. Each scene has its own length, a few words about what happens, optional dialogue, an optional picture, and a tick box for each character who is in it. The node writes a proper H3 prompt for every scene, attaches the right references, and samples the whole clip so each scene follows its own prompt.
+
+It is based on the H3 Timeline node from ComfyUI-Pixaroma, reworked to take RefMods.
+
+## What it does
+
+- Takes a list of scenes and builds one video from them in a single run.
+- Works as plain text to video when there are no RefMods and no pictures.
+- Has a master On/Off switch for RefMods, so it can be used without them even with a loader connected.
+- Detects the RefMods loaded by a "Load H3 RefMods" node, lets you name each one and add an outfit, and lets you choose per scene who appears.
+- Accepts a picture per scene. The picture is the reference for that scene and the RefMods only help with the face (see below).
+- Writes each scene's prompt in the official MiniMax H3 prompt format.
+- Keeps scenes you like: tick keep, change the seed, and only the other scenes are made again.
+- Lets you pick portrait or landscape, a ratio, megapixels or a custom size, and a video style (live-action, documentary, anime, claymation and so on).
+
+## Dependencies
+
+- ComfyUI with MiniMax H3 support. It needs `comfy_extras/nodes_minimax_h3.py`, which ships with ComfyUI 0.42 and newer. Developed against 0.46.3 with frontend 1.59.
+- ComfyUI-MiniMaxH3Mod, for the "Load H3 RefMods" node and the RefMod files themselves: https://github.com/Luisacaotica/ComfyUI-MiniMaxH3Mod
+- The MiniMax H3 reference-to-video diffusion model, the MiniMax H3 Qwen3-VL text encoder and the MiniMax H3 video and audio VAEs. This node does not load models itself, so you wire in whatever your H3 workflow already uses.
+- Only needed if you want RefMods: some RefMod files, made with ComfyUI-MiniMaxH3Mod.
+
+There are no extra Python packages. It uses torch, numpy and Pillow, which ComfyUI already has.
+
+## Install
+
+Clone this repository into `ComfyUI/custom_nodes/`, then restart ComfyUI and refresh the browser:
+
+```
+cd ComfyUI/custom_nodes
+git clone https://github.com/SirHopsy/ComfyUI-H3-RefMod-Timeline
+```
+
+The node is called "H3 RefMod Timeline" and is under MiniMax-H3 / timeline.
+
+## Example workflow
+
+`example_workflows/H3 RefMod Timeline.json` is a complete workflow with three demo scenes, a turbo switch and a RefMod loader. It also shows up in ComfyUI's template browser under this node pack. Its read-me note lists the model files with download links. Besides this node and ComfyUI-MiniMaxH3Mod it uses ComfyUI-KJNodes (Set and Get, live preview, an optional SageAttention patch) and rgthree-comfy (Power Lora Loader).
+
+## Wiring
+
+Connect model, clip and vae the same way you would for an H3 sampler. Connect the "Load H3 RefMods" output to `mods` if you want characters (it is optional). The outputs are:
+
+- model, positive and latent: send these to your sampler.
+- seconds, width and height: the final length and size, for anything downstream that needs them.
+- prompts: the final prompt of every scene, as text, so you can check what the model is being told.
+
+Use BasicGuider (CFG 1), as the example does. Do not also run the same RefMods through "Apply H3 RefMod" or "H3 RefMod Text Encode". This node attaches them itself, and doing it twice injects the character twice.
+
+## The editor
+
+Video Settings. Portrait or landscape, then a ratio from that orientation's list, megapixels, and the resulting width x height. Typing a different width or height switches the ratio to Custom. Sizes snap to multiples of 32. The video style dropdown changes the look wording used in every prompt.
+
+Global Prompts & Sound. Three buttons: Scene, Ambient and Music. Each opens a text box that applies to every scene. Scene is the shared look and setting, Ambient is background sound, Music is the score. A dot on a button means it has text.
+
+RefMods. Every RefMod loaded by the connected loader shows up here. Give each a name (it defaults to the file name) and optionally an outfit. A slot set to (none) or to strength 0 is not listed.
+
+Timeline. Each scene has:
+
+- a length in seconds (4 or more)
+- a text box for what happens. Use a character's name and it becomes the right reference in the prompt.
+- a tick box per character. The label is the character's current name and changes as you rename them.
+- an optional picture, uploaded from the node. A scene without one says when it uses an earlier scene's picture.
+- optional dialogue lines, each assigned to a character. Picking a speaker ticks them in the scene. A line from someone who is not ticked is spoken by an unnamed speaker, and the editor warns about it.
+- cut: start this scene as a clean cut instead of blending from the previous one
+- keep: hold this scene as the last run made it, so you can change the seed and redo only the others
+- off: leave the scene out
+
+The footer has the window length, the pre-roll of cut scenes, "RefMod with picture" (see Picture priority) and "keep blend" (see Keep).
+
+Ticks are remembered by RefMod file name, so reordering loader slots or reloading a workflow does not lose them.
+
+## How it works
+
+Prompts. Each scene gets its own prompt, written to the official h3-prompt-writing skill from MiniMax (https://github.com/MiniMax-AI/MiniMax-H3/tree/main/skills/h3-prompt-writing). A scene with nothing referenced gets the text-to-video format. A scene with only a starting picture gets the first-frame format. A scene with any RefMod gets the full six-section reference format (subject definitions, summary, retention analysis, detailed description, soundscape, music). Character names in your text are swapped for `<Subject N>` labels, dialogue gets stable speaker ids, and RefMod strength decides the retention wording. If you write your own `[Shot 2] At 00:03.000, ...` layout inside a scene, it is kept as written.
+
+References. For each scene the node encodes the prompt together with that scene's picture and ticked RefMods in one pass, following the same reference order as ComfyUI's own MiniMax H3 reference node (pictures, then videos, then audio). Because the tags in the text and the references the model sees come from the same step, they always match.
+
+Picture priority. When a scene has a picture, the RefMod strength is multiplied by a factor (default 0.5, "RefMod with picture" in the Timeline footer) and the prompt tells the model the person's body, pose and surroundings come from the picture while the RefMod supplies only the face. If you fill in an outfit for the character, that outfit replaces the picture's clothing. A picture carries into the scenes after it until another picture replaces it or a scene starts with a cut.
+
+Sampling. ComfyUI still samples one latent for the whole clip. A model wrapper, adapted from ComfyUI-Pixaroma, runs the transformer over overlapping windows that follow your scenes. Each window reads its own scene's text and references, and the results are blended where windows overlap. Cut scenes switch cleanly at their border instead of blending. This is why a scene can show different characters from the one before it.
+
+Keep. After a run, the node remembers the finished video in memory. On the next run a kept scene is copied from it and held, so only the other scenes are sampled again. Where a kept scene meets a scene that is made new, its last moments are redone on a short ramp so the join blends. "keep blend" sets how long that is (off, 0.7 s, 1.4 s or 2.1 s; default 0.7 s). The text under the node says what was held exactly, what was blended and why a scene could not be kept. A scene can be kept when scenes are added or removed after it, but not when its length, picture, characters or cut changed, or when a scene before it changed length. The sampler still runs over the whole clip, so a run with Keep takes about as long as one without.
+
+## Limits and notes
+
+- Up to 12 scenes, each 4 to 120 seconds.
+- Pixaroma found that multi-scene clips with no picture at all can show double exposures. RefMods usually give the windows something to agree on, but a long text-only timeline may still drift. Putting a picture on scene 1 helps.
+- Later scenes that blend from the previous one use a picture only as a look and setting reference, not as a first frame. For the strongest picture lock, put it on scene 1 or on a scene that starts with a cut.
+- Keep remembers the last run of each node in RAM. It is lost when ComfyUI restarts, and it does not notice edited scene words.
+- Settings are stored as JSON in the node's hidden `timeline` widget, so they save with the workflow.
+- Nodes already saved in a workflow keep their saved size and colour. Add a fresh node to get the fitted size.
+
+## Workflows made with the earlier H3TimelineRefMod node
+
+This node replaces an earlier node with the id `H3TimelineRefMod`. The inputs, outputs and timeline format are the same, only the id changed. To move a workflow over, open its `.json` file in a text editor, replace every `H3TimelineRefMod` with `H3RefModTimeline`, save, and load it again.
+
+## Tests
+
+```
+python tests/test_logic.py
+<ComfyUI python> -I tests/test_run_mock.py <path to the ComfyUI folder>
+```
+
+The first checks the prompt writing, scene state and size maths. The second runs the whole node with mock models, so it needs no GPU or model files.
+
+Both also run under pytest. `pytest tests` runs the first. Set `COMFYUI_PATH` to the ComfyUI folder, and `COMFYUI_PYTHON` to ComfyUI's own python if pytest runs in another one, to run the second as well.
+
+## Credits and licence
+
+The scene windowing and keep logic (`grid.py`, `windows.py`, `keep.py`) is adapted from ComfyUI-Pixaroma by pixaroma (MIT): https://github.com/pixaroma/ComfyUI-Pixaroma. RefMods and the loader come from ComfyUI-MiniMaxH3Mod by Luisacaotica. The prompt format is from MiniMax's open h3-prompt-writing skill.
+
+MIT licensed, see LICENSE.
