@@ -6,6 +6,8 @@ You write the video as a timeline. Each scene has its own length, a few words ab
 
 It is based on the H3 Timeline node from ComfyUI-Pixaroma, reworked to take RefMods.
 
+![The H3 RefMod Timeline node: Video Settings, Global Prompts & Sound, RefMods and a one-scene Timeline](screenshots/RefMod%20Timeline%20Node.png)
+
 ## What it does
 
 - Takes a list of scenes and builds one video from them in a single run.
