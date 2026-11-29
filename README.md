@@ -13,7 +13,7 @@ It is based on the H3 Timeline node from ComfyUI-Pixaroma, reworked to take RefM
 - Takes a list of scenes and builds one video from them in a single run.
 - Works as plain text to video when there are no RefMods and no pictures.
 - Has a master On/Off switch for RefMods, so it can be used without them even with a loader connected.
-- Detects the RefMods loaded by a "Load H3 RefMods" node, lets you name each one and add an outfit, and lets you choose per scene who appears.
+- Detects the RefMods loaded by a "Load H3 RefMods" node, lets you name each one and add an outfit and appearance, and lets you choose per scene who appears. Several RefMods of one person can be stacked into one character.
 - Accepts a picture per scene. The picture is the reference for that scene and the RefMods only help with the face (see below).
 - Writes each scene's prompt in the official MiniMax H3 prompt format.
 - Keeps scenes you like: tick keep, change the seed, and only the other scenes are made again.
@@ -59,7 +59,10 @@ Video Settings. Portrait or landscape, then a ratio from that orientation's list
 
 Global Prompts & Sound. Three buttons: Scene, Ambient and Music. Each opens a text box that applies to every scene. Scene is the shared look and setting, Ambient is background sound, Music is the score. A dot on a button means it has text.
 
-RefMods. Every RefMod loaded by the connected loader shows up here. Give each a name (it defaults to the file name) and optionally an outfit. A slot set to (none) or to strength 0 is not listed.
+RefMods. Every RefMod loaded by the connected loader shows up here. Give each a name (it defaults to the file name), and optionally an outfit and an appearance. A slot set to (none) or to strength 0 is not listed.
+
+- Appearance is a few distinguishing traits (hair, eyes, face shape, tattoos) that go into the character's definition in the prompt. It matters most when two characters look alike, because generic descriptions let H3 blend their faces. Saying where each one is in the scene text (screen left, screen right) helps too.
+- Stacking: several RefMod files of the same person, for example three made from different photo sets at strengths 1.0, 1.0 and 0.8, give a stronger likeness than one. Give them the same name and they become one character: one tick per scene, one speaker in the dialogue list, and one `<Subject N>` in the prompt carrying all their references. A body-shape RefMod named after the person joins that character the same way. Fill in outfit and appearance on one of the files.
 
 Timeline. Each scene has:
 

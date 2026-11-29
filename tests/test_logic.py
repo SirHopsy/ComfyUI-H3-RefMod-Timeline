@@ -125,4 +125,17 @@ check(state.parse_state('{"style":"anime"}')["style"] == "anime" and state.parse
 check(frame_size("Custom", 0.6, (700, 1000)) == (704, 992), "Custom size is used and snapped to 32")
 check(frame_size("Custom", 0.6, (0, 0)) == frame_size("9:16 (Portrait)", 0.6), "Custom without a size does not crash")
 check(H3RefModTimeline.INPUT_TYPES()["required"]["aspect_ratio"][0][0] == "9:16 (Portrait)", "node input types build")
+
+# ---- stacking: several RefMod files of one person are one character
+gs = refs.group_mods([(FakeMod("billie3"), 1.0), (FakeMod("billie4"), 1.0), (FakeMod("billie5"), 0.8)])
+plan = refs.plan_scene([("Billie", "", gs, "jet-black hair with parted bangs, pale blue-green eyes")], has_picture=False)
+check(len(plan.subjects) == 1 and plan.subjects[0].tags == ["<Video 1>", "<Video 2>", "<Video 3>"],
+      "stacked RefMods: one subject with three tags")
+check(plan.subjects[0].strength == 1.0, "a stacked character's retention follows its strongest RefMod")
+ref = prompts.build_prompt(info(words="Billie waves.", subjects=plan.subjects))
+check("<Subject 1> is Billie, jet-black hair with parted bangs, pale blue-green eyes, the character shown in "
+      "<Video 1>, <Video 2> and <Video 3>" in ref and "<Subject 2>" not in ref,
+      "appearance goes into subject_definitions, and a stack is not a second subject")
+check(state.parse_state('{"cast":[{"name":"A","appearance":"red hair"}]}')["cast"][0]["appearance"] == "red hair",
+      "appearance is saved")
 print("\nALL OK")

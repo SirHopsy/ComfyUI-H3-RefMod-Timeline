@@ -3,7 +3,8 @@
 The shape is the one the earlier H3TimelineRefMod node saved, so its timelines still parse:
 
   {"world": str, "soundscape": str, "music": str,
-   "cast":   [{"name": str, "outfit": str, "mod": str}],          # one entry per detected RefMod
+   "cast":   [{"name": str, "outfit": str, "appearance": str, "mod": str}],   # one entry per detected RefMod;
+                                                                  # entries with the same name are one character
    "scenes": [{"length": s, "words": str, "cast": [1-based cast indexes used in the scene],
                "dialogue": [{"cast": 1-based or 0, "text": str, "lang": str}],
                "picture": input-folder name or None, "fit": "cut"|"fit", "x": 0..1, "y": 0..1,
@@ -59,7 +60,7 @@ def parse_state(raw):
         if not isinstance(c, dict):
             continue
         cast.append({"name": _text(c.get("name"), 80), "outfit": _text(c.get("outfit"), 600),
-                     "mod": _text(c.get("mod"), MAX_NAME)})
+                     "appearance": _text(c.get("appearance"), 600), "mod": _text(c.get("mod"), MAX_NAME)})
     scenes = []
     for sc in (d.get("scenes") if isinstance(d.get("scenes"), list) else [])[:MAX_SCENES]:
         if not isinstance(sc, dict):

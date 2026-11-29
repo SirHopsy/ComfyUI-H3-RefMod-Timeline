@@ -89,6 +89,7 @@ class Subject:
     strength: float = 1.0
     label: str = ""                 # "<Subject k>", set by build_prompt
     face_only: bool = False         # a start picture leads: the RefMod only supports the face
+    appearance: str = ""            # traits that tell this character apart (hair, eyes, face, marks), optional
 
 
 @dataclass
@@ -245,6 +246,13 @@ def build_i2va(info: SceneInfo) -> str:
             ).format(pic, body, _soundscape(info), _music(info))
 
 
+def _who(s: Subject, fallback: str) -> str:
+    """The subject's name for subject_definitions, with its appearance traits when given (the distinguishing
+    features the skill asks for, so two similar characters do not blend)."""
+    look = _tidy(s.appearance).rstrip(".,;")
+    return (s.name or fallback) + (", " + look if look else "")
+
+
 def build_ref2va(info: SceneInfo) -> str:
     subjects = info.subjects
     for n, s in enumerate(subjects, 1):
@@ -267,13 +275,13 @@ def build_ref2va(info: SceneInfo) -> str:
             keep = "body, pose and surroundings" if s.outfit else "body, pose, clothing and surroundings"
             defs.append("{} is {}, the person shown in {}, keeping their {} exactly as in {}{}; {} supplies only "
                         "their face and identity.".format(
-                            s.label, s.name or s.label, info.picture_tag, keep, info.picture_tag,
+                            s.label, _who(s, s.label), info.picture_tag, keep, info.picture_tag,
                             ", but wearing " + _tidy(s.outfit).rstrip(".") if s.outfit else "", _join(s.tags)))
         elif s.tags:
             defs.append("{} is {}, the character shown in {}, following the reference's face, hair, body and "
-                        "proportions{}.".format(s.label, s.name or s.label, _join(s.tags), dress))
+                        "proportions{}.".format(s.label, _who(s, s.label), _join(s.tags), dress))
         else:
-            defs.append("{} is {}{}.".format(s.label, s.name or "a character", dress))
+            defs.append("{} is {}{}.".format(s.label, _who(s, "a character"), dress))
         for a in s.audio_tags:
             defs.append("{} is the voice-timbre reference for {}.".format(a, s.label))
     if env:

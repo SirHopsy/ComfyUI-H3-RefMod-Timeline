@@ -104,6 +104,8 @@ const CSS = `
 .h3tl .muted{color:#8b90a0}
 .h3tl .thumb{width:44px;height:44px;object-fit:cover;border-radius:7px;border:1px solid #3a3e4a;background:#111}
 .h3tl .cast{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:6px;align-items:center}
+.h3tl .cast .look{grid-column:1/-1}
+.h3tl .cast+.cast{margin-top:4px;padding-top:8px;border-top:1px solid #2b2e36}
 .h3tl .tag{font-size:10px;color:#7fe0b8;background:#17261f;border:1px solid #28483a;border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;
  text-overflow:ellipsis;max-width:150px}
 .h3tl .dlg{border:1px dashed #333744;border-radius:9px;padding:6px;display:flex;flex-direction:column;gap:6px}
@@ -230,7 +232,7 @@ class Editor {
       style: String(d.style || "live_action"),
       refmods_off: d.refmods_off === true,
       world: String(d.world || ""), soundscape: String(d.soundscape || ""), music: String(d.music || ""),
-      cast: (Array.isArray(d.cast) ? d.cast : []).map((c) => ({ name: String(c?.name ?? ""), outfit: String(c?.outfit ?? ""), mod: String(c?.mod ?? "") })),
+      cast: (Array.isArray(d.cast) ? d.cast : []).map((c) => ({ name: String(c?.name ?? ""), outfit: String(c?.outfit ?? ""), appearance: String(c?.appearance ?? ""), mod: String(c?.mod ?? "") })),
       scenes: (Array.isArray(d.scenes) ? d.scenes : []).slice(0, MAX_SCENES).map((sc) => ({
         ...DEFAULT_SCENE(), ...sc,
         cast: Array.isArray(sc?.cast) ? sc.cast.map(Number).filter(Number.isFinite) : [],
@@ -296,11 +298,11 @@ class Editor {
       if (oi >= 0) { used.add(oi); entry = { ...old[oi], mod: m.mod }; map[oi + 1] = next.length + 1; }
       else {
         const s = st.stash[norm(m.mod)];
-        entry = { name: s?.name ?? m.label, outfit: s?.outfit ?? "", mod: m.mod };
+        entry = { name: s?.name ?? m.label, outfit: s?.outfit ?? "", appearance: s?.appearance ?? "", mod: m.mod };
       }
       next.push(entry);
     });
-    old.forEach((o, i) => { if (!used.has(i) && o.mod) st.stash[norm(o.mod)] = { name: o.name, outfit: o.outfit }; });
+    old.forEach((o, i) => { if (!used.has(i) && o.mod) st.stash[norm(o.mod)] = { name: o.name, outfit: o.outfit, appearance: o.appearance }; });
     // Scenes remember who is ticked BY RefMod NAME (sc.mods), so a RefMod that is briefly not seen (a workflow
     // loading, a slot switched to (none) and back) keeps its ticks; sc.cast (the indexes Python reads) is derived.
     const keyOf = (n) => norm(next[n - 1]?.mod);
@@ -321,9 +323,32 @@ class Editor {
     return (c && (c.name || baseName(c.mod))) || "character " + i;
   }
 
+  /** Characters: RefMods given the same name are ONE character (several files of one person stacked, or a body-shape
+   * RefMod named after them), as in nodes.py. -> [{first, idxs}] with 1-based cast indexes, in cast order. */
+  characters() {
+    const out = [], at = {};
+    this.state.cast.forEach((c, ci) => {
+      const key = (c.name || baseName(c.mod)).trim().toLowerCase() || "#" + ci;
+      if (!(key in at)) { at[key] = out.length; out.push({ first: ci + 1, idxs: [] }); }
+      out[at[key]].idxs.push(ci + 1);
+    });
+    return out;
+  }
+
+  charOf(idx) { return this.characters().find((g) => g.idxs.includes(idx)) || null; }
+
+  charLabel(g) { return g ? this.castName(g.first) + (g.idxs.length > 1 ? " (" + g.idxs.length + " RefMods)" : "") : ""; }
+
+  /** Tick or untick a whole character (every RefMod file of it) in a scene. */
+  setTicked(sc, g, on) {
+    const keys = g.idxs.map((x) => norm(this.state.cast[x - 1]?.mod));
+    sc.cast = on ? [...new Set([...sc.cast, ...g.idxs])].sort((a, b) => a - b) : sc.cast.filter((x) => !g.idxs.includes(x));
+    sc.mods = (sc.mods || []).filter((m) => !keys.includes(m)).concat(on ? keys : []);
+  }
+
   refreshNames() {                  // the tick labels follow the name as it is typed
-    this.root.querySelectorAll("[data-cast-name]").forEach((n) => { n.textContent = this.castName(Number(n.dataset.castName)); });
-    this.root.querySelectorAll("option[data-cast-opt]").forEach((o) => { o.textContent = this.castName(Number(o.dataset.castOpt)); });
+    this.root.querySelectorAll("[data-cast-name]").forEach((n) => { n.textContent = this.charLabel(this.charOf(Number(n.dataset.castName))); });
+    this.root.querySelectorAll("option[data-cast-opt]").forEach((o) => { o.textContent = this.charLabel(this.charOf(Number(o.dataset.castOpt))); });
   }
 
   // ---- pictures
@@ -365,11 +390,18 @@ class Editor {
     else if (!st.cast.length) castKids.push(el("div", { class: "muted" }, ["No RefMod is loaded (all slots are (none) or strength 0)."]));
     if (!off) st.cast.forEach((c) => {
       const name = el("input", { type: "text", value: c.name, placeholder: baseName(c.mod) || "name" });
+      name.title = "Give RefMods of the same person the same name to stack them into one character";
       name.addEventListener("input", () => { c.name = name.value; this.save(); this.refreshNames(); });
+      name.addEventListener("change", () => this.render());          // the same name now = one character: regroup
       const outfit = el("input", { type: "text", value: c.outfit, placeholder: "outfit (optional, kept in every scene)" });
       outfit.addEventListener("input", () => { c.outfit = outfit.value; this.save(); });
-      castKids.push(el("div", { class: "cast", title: c.mod }, [name, outfit, el("span", { class: "tag" }, [baseName(c.mod)])]));
+      const look = el("input", { type: "text", class: "look", value: c.appearance,
+        placeholder: "appearance (optional): hair, eyes, face, tattoos - tells similar people apart" });
+      look.addEventListener("input", () => { c.appearance = look.value; this.save(); });
+      castKids.push(el("div", { class: "cast", title: c.mod }, [name, outfit, el("span", { class: "tag" }, [baseName(c.mod)]), look]));
     });
+    if (!off && st.cast.length > 1) castKids.push(el("div", { class: "muted" }, [
+      "Stacking: give several RefMods of the same person the same name and they become one character. Fill outfit and appearance on one of them."]));
     const power = el("button", { class: "power" + (off ? "" : " on"), textContent: off ? "Off" : "On",
       title: "Master switch: turn every RefMod off to use the node without them", onclick: () => { st.refmods_off = !st.refmods_off; this.save(); this.render(); } });
     inner.append(this.section("RefMods", castKids, power));
@@ -593,17 +625,15 @@ class Editor {
     // who is in the scene: one tickbox per character, labelled with the character's current name
     if (st.cast.length && !st.refmods_off) {
       const row = el("div", { class: "row" }, [el("span", { class: "muted" }, ["In this scene:"])]);
-      st.cast.forEach((c, ci) => {
-        const idx = ci + 1;
-        const cb = el("input", { type: "checkbox", checked: sc.cast.includes(idx) });
+      this.characters().forEach((g) => {
+        const cb = el("input", { type: "checkbox", checked: g.idxs.some((x) => sc.cast.includes(x)) });
         cb.addEventListener("change", () => {
-          sc.cast = cb.checked ? [...new Set([...sc.cast, idx])].sort((a, b) => a - b) : sc.cast.filter((x) => x !== idx);
-          const key = norm(c.mod);
-          sc.mods = (sc.mods || []).filter((m) => m !== key).concat(cb.checked ? [key] : []);
+          this.setTicked(sc, g, cb.checked);
           this.save();
-          if (sc.dialogue.some((d) => d.cast === idx)) this.render();      // show or clear the dialogue warning
+          if (sc.dialogue.some((d) => g.idxs.includes(d.cast))) this.render();      // show or clear the dialogue warning
         });
-        row.append(el("label", { class: "tick", title: baseName(c.mod) }, [cb, el("span", { "data-cast-name": idx, textContent: this.castName(idx) })]));
+        const files = g.idxs.map((x) => baseName(st.cast[x - 1].mod)).join(", ");
+        row.append(el("label", { class: "tick", title: files }, [cb, el("span", { "data-cast-name": g.first, textContent: this.charLabel(g) })]));
       });
       card.append(row);
     }
@@ -632,14 +662,12 @@ class Editor {
     const dl = el("div", { class: "sec", style: "padding:4px" });
     sc.dialogue.forEach((d, di) => {
       const who = el("select", {}, [el("option", { value: "0", textContent: "(anyone)" }),
-        ...st.cast.map((c, ci) => el("option", { value: String(ci + 1), textContent: this.castName(ci + 1), "data-cast-opt": ci + 1 }))]);
-      who.value = String(d.cast);
+        ...this.characters().map((g) => el("option", { value: String(g.first), textContent: this.charLabel(g), "data-cast-opt": g.first }))]);
+      who.value = String(d.cast ? (this.charOf(d.cast)?.first ?? d.cast) : 0);
       who.addEventListener("change", () => {
         d.cast = Number(who.value); d.mod = d.cast ? norm(st.cast[d.cast - 1]?.mod) : "";
-        if (d.cast && !st.refmods_off && !sc.cast.includes(d.cast)) {         // a speaker is in the scene: tick them
-          sc.cast = [...sc.cast, d.cast].sort((a, b) => a - b);
-          sc.mods = [...new Set([...(sc.mods || []), d.mod])];
-        }
+        const g = d.cast ? this.charOf(d.cast) : null;
+        if (g && !st.refmods_off && !g.idxs.some((x) => sc.cast.includes(x))) this.setTicked(sc, g, true);   // a speaker is in the scene
         this.save(); this.render();
       });
       const text = el("input", { type: "text", value: d.text, placeholder: "spoken line (kept word for word)" });
@@ -648,8 +676,9 @@ class Editor {
       lang.addEventListener("input", () => { d.lang = lang.value || "English"; this.save(); });
       dl.append(el("div", { class: "row" }, [who, el("span", { class: "grow" }, [text]), lang,
         el("button", { textContent: "✕", onclick: () => { sc.dialogue.splice(di, 1); this.save(); this.render(); } })]));
-      if (d.cast && !st.refmods_off && st.cast[d.cast - 1] && !sc.cast.includes(d.cast)) {
-        dl.append(el("div", { class: "warn-note" }, [this.castName(d.cast) + " is not ticked in this scene, so this line goes to an unnamed speaker."]));
+      const sg = d.cast && !st.refmods_off ? this.charOf(d.cast) : null;
+      if (sg && !sg.idxs.some((x) => sc.cast.includes(x))) {
+        dl.append(el("div", { class: "warn-note" }, [this.castName(sg.first) + " is not ticked in this scene, so this line goes to an unnamed speaker."]));
       }
     });
     dl.append(el("div", {}, [el("button", { textContent: "+ dialogue line", onclick: () => { sc.dialogue.push({ cast: 0, text: "", lang: "English" }); this.save(); this.render(); } })]));

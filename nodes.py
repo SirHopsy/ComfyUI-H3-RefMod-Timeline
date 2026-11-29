@@ -39,6 +39,11 @@ DEFAULT_TIMELINE = json.dumps({
 CUSTOM = "Custom"       # the editor's width x height boxes: the size comes from the timeline JSON
 
 
+def cast_name(entry, group):
+    """A character's name: what the user typed, else the RefMod's file name."""
+    return entry["name"] or group.key.rsplit("/", 1)[-1]
+
+
 def frame_size(aspect_ratio, megapixels, custom=None):
     """Aspect + megapixels -> (width, height), both multiples of 32 (H3's grid). `Custom` uses the typed size."""
     if aspect_ratio == CUSTOM and custom and custom[0] and custom[1]:
@@ -146,14 +151,29 @@ class H3RefModTimeline:
                 look = (sc["picture"], sc["fit"], sc["x"], sc["y"], i + 1)
             elif i in cuts:
                 look = None               # a clean cut is a new shot: it does not open on an earlier scene's picture
-            selected, dlg_index = [], {}
+            # RefMods given the same name are ONE character (stacking several files of one person, or a body-shape
+            # RefMod named after them): one <Subject N> carrying all their references
+            selected, dlg_index, by_name = [], {}, {}
             for ci in sc["cast"]:
                 group = cast_groups[ci - 1]
                 if group is None:
                     continue
                 c = cast[ci - 1]
-                dlg_index[ci] = len(selected)
-                selected.append((c["name"] or group.key.rsplit("/", 1)[-1], c["outfit"], group))
+                name = cast_name(c, group)
+                k = name.strip().lower()
+                if k in by_name:
+                    j = by_name[k]
+                    n0, o0, g0, a0 = selected[j]
+                    selected[j] = (n0, o0 or c["outfit"], g0 + [group], a0 or c["appearance"])
+                else:
+                    j = by_name[k] = len(selected)
+                    selected.append((name, c["outfit"], [group], c["appearance"]))
+                dlg_index[ci] = j
+            for ci, c in enumerate(cast, 1):           # a line given to another file of a ticked character
+                if ci not in dlg_index and cast_groups[ci - 1] is not None:
+                    k = cast_name(c, cast_groups[ci - 1]).strip().lower()
+                    if k in by_name:
+                        dlg_index[ci] = by_name[k]
             plan = plan_scene(selected, look is not None, state["picmod"])
             info = SceneInfo(
                 words=sc["words"], seconds=sc["length"], later=i > 0 and i not in cuts, world=state["world"],
@@ -178,7 +198,7 @@ class H3RefModTimeline:
             unticked = sorted({d["cast"] for d in sc["dialogue"]
                                if d["cast"] and d["cast"] not in dlg_index and cast_groups[d["cast"] - 1] is not None})
             if unticked:
-                names = ", ".join(cast[c - 1]["name"] or cast_groups[c - 1].key.rsplit("/", 1)[-1] for c in unticked)
+                names = ", ".join(dict.fromkeys(cast_name(cast[c - 1], cast_groups[c - 1]) for c in unticked))
                 line += " (dialogue from {}, who is not ticked: spoken by an unnamed speaker)".format(names)
                 print("[H3 RefMod Timeline] scene {}: {} has dialogue but is not ticked in the scene, so the line "
                       "is given to an unnamed speaker.".format(i + 1, names))

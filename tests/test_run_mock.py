@@ -178,5 +178,23 @@ dlg_tl = json.dumps({"cast": [{"name": "Jo", "outfit": "", "mod": "Jo"}], "scene
     {"length": 5, "words": "a", "cast": [], "dialogue": [{"cast": 1, "text": "Hi", "lang": "English"}]}]})
 r = H3RefModTimeline().run(Model(), Clip(), Vae(), "9:16 (Portrait)", 0.6, dlg_tl, mods=mods, unique_id="d")
 assert "dialogue from Jo, who is not ticked" in r["ui"]["h3_refmod_timeline"][0]["info"][0], r["ui"]
+# Stacking: three RefMod files named "Billie" are one character; Mika is the second
+stack_mods = [(Mod("billie3", "video"), 1.0), (Mod("billie4", "video"), 1.0), (Mod("billie5", "video"), 0.8),
+              (Mod("mika", "image"), 1.0)]
+stack_tl = json.dumps({"cast": [
+    {"name": "Billie", "outfit": "a dark hoodie", "appearance": "jet-black hair with parted bangs", "mod": "billie3"},
+    {"name": "Billie", "outfit": "", "mod": "billie4"}, {"name": "billie", "outfit": "", "mod": "billie5"},
+    {"name": "Mika", "outfit": "", "appearance": "wavy blonde hair", "mod": "mika"}],
+    "scenes": [{"length": 5, "words": "Billie sits on the screen left, Mika on the screen right.", "cast": [1, 2, 3, 4],
+                "dialogue": [{"cast": 3, "text": "Hi!", "lang": "English"}]}]})
+clip4 = Clip()
+r = H3RefModTimeline().run(Model(), clip4, Vae(), "9:16 (Portrait)", 0.6, stack_tl, mods=stack_mods, unique_id="s")
+sp = r["result"][4]
+assert clip4.calls[0][1] == ["image", "video", "video", "video"], clip4.calls
+assert ("<Subject 1> is Billie, jet-black hair with parted bangs, the character shown in <Video 1>, <Video 2> and "
+        "<Video 3>") in sp and "wearing a dark hoodie" in sp, sp
+assert "<Subject 2> is Mika, wavy blonde hair, the character shown in <Picture 1>" in sp and "<Subject 3>" not in sp, sp
+assert "<Subject 1> (S1) says" in sp, "a line given to any of Billie's files is Billie's"
+assert r["ui"]["h3_refmod_timeline"][0]["info"][0].startswith("scene 1: 2 character(s)"), r["ui"]
 print(prompts)
 print("\nRUN OK:", w, h, seconds)

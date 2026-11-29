@@ -100,16 +100,20 @@ class ScenePlan:
     picture_tag: str
 
 
-def plan_scene(selected: List[Tuple[str, str, ModGroup]], has_picture: bool, mod_scale: float = 1.0) -> ScenePlan:
-    """selected = [(name, outfit, group)] for the cast ticked in the scene -> the ordered reference entries and the
-    prompt Subjects carrying their tags."""
+def plan_scene(selected: List[tuple], has_picture: bool, mod_scale: float = 1.0) -> ScenePlan:
+    """selected = [(name, outfit, group or [groups], appearance="")] per character ticked in the scene -> the ordered
+    reference entries and the prompt Subjects carrying their tags. Several groups = one character stacked from
+    several RefMod files: one Subject, one tag per entry."""
     entries: List[Entry] = []
     if has_picture:
         entries.append(Entry("image", None, 1.0, -1))
     subjects: List[Subject] = []
-    for si, (name, outfit, group) in enumerate(selected):
-        subjects.append(Subject(name=name, outfit=outfit))
-        for mod, strength in group.entries:
+    for si, item in enumerate(selected):
+        name, outfit, groups = item[0], item[1], item[2]
+        appearance = item[3] if len(item) > 3 else ""
+        groups = groups if isinstance(groups, (list, tuple)) else [groups]
+        subjects.append(Subject(name=name, outfit=outfit, appearance=appearance))
+        for mod, strength in [e for g in groups for e in g.entries]:
             kind = getattr(mod, "kind", "image")
             # with a picture, visual RefMods are weakened so the picture leads (a voice RefMod is not)
             scaled = strength * mod_scale if has_picture and kind != "audio" else strength
