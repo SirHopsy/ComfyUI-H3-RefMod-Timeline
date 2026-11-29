@@ -97,21 +97,6 @@ Keep. After a run, the node remembers the finished video in memory. On the next 
 - Settings are stored as JSON in the node's hidden `timeline` widget, so they save with the workflow.
 - Nodes already saved in a workflow keep their saved size and colour. Add a fresh node to get the fitted size.
 
-## Workflows made with the earlier H3TimelineRefMod node
-
-This node replaces an earlier node with the id `H3TimelineRefMod`. The inputs, outputs and timeline format are the same, only the id changed. To move a workflow over, open its `.json` file in a text editor, replace every `H3TimelineRefMod` with `H3RefModTimeline`, save, and load it again.
-
-## Tests
-
-```
-python tests/test_logic.py
-<ComfyUI python> -I tests/test_run_mock.py <path to the ComfyUI folder>
-```
-
-The first checks the prompt writing, scene state and size maths. The second runs the whole node with mock models, so it needs no GPU or model files.
-
-Both also run under pytest. `pytest tests` runs the first. Set `COMFYUI_PATH` to the ComfyUI folder, and `COMFYUI_PYTHON` to ComfyUI's own python if pytest runs in another one, to run the second as well.
-
 ## Credits and licence
 
 The scene windowing and keep logic (`grid.py`, `windows.py`, `keep.py`) is adapted from ComfyUI-Pixaroma by pixaroma (MIT): https://github.com/pixaroma/ComfyUI-Pixaroma. RefMods and the loader come from ComfyUI-MiniMaxH3Mod by Luisacaotica. The prompt format is from MiniMax's open h3-prompt-writing skill.
