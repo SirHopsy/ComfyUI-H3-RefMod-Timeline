@@ -148,13 +148,14 @@ class H3RefModTimeline:
         look = None                       # the picture that sets the look, carried into later scenes
         for i, sc in enumerate(scenes):
             if sc["picture"]:
-                look = (sc["picture"], sc["fit"], sc["x"], sc["y"], i + 1)
+                look = (sc["picture"], sc["fit"], sc["x"], sc["y"], i + 1, sc.get("picmode", "swap"))
             elif i in cuts:
                 look = None               # a clean cut is a new shot: it does not open on an earlier scene's picture
             # RefMods given the same name are ONE character (stacking several files of one person, or a body-shape
             # RefMod named after them): one <Subject N> carrying all their references
             selected, dlg_index, by_name = [], {}, {}
-            for ci in sc["cast"]:
+            pure_i2v = look is not None and look[5] == "i2v"      # plain image to video: the picture's own subject stays
+            for ci in ([] if pure_i2v else sc["cast"]):
                 group = cast_groups[ci - 1]
                 if group is None:
                     continue
@@ -174,11 +175,21 @@ class H3RefModTimeline:
                     k = cast_name(c, cast_groups[ci - 1]).strip().lower()
                     if k in by_name:
                         dlg_index[ci] = by_name[k]
-            plan = plan_scene(selected, look is not None, state["picmod"])
+            # the picture is the basis of the scene and the RefMods take over its subject: they keep full strength and
+            # the picture is a setting / composition reference rather than the first frame to keep
+            head = look is not None and look[5] == "head" and bool(selected)
+            swap = look is not None and look[5] == "swap" and bool(selected)
+            if look is not None and look[5] in ("swap", "head") and not selected:
+                print("[H3 RefMod Timeline] scene {}: the picture is set to '{}' but no RefMod is ticked (or loaded) "
+                      "for this scene, so it runs as plain image to video and nothing is replaced.".format(
+                          i + 1, "replace head only" if look[5] == "head" else "replace character"))
+            plan = plan_scene(selected, look is not None, 1.0 if (swap or head) else state["picmod"])
             info = SceneInfo(
-                words=sc["words"], seconds=sc["length"], later=i > 0 and i not in cuts, world=state["world"],
+                words=sc["words"], seconds=sc["length"], later=i > 0 and i not in cuts,
+                # the picture sets the setting in the swap modes; a written description of it would only compete
+                world="" if (swap or head) else state["world"],
                 soundscape=state["soundscape"], music=state["music"], style=state["style"], picture_tag=plan.picture_tag,
-                picture_is_start=(i == 0 or i in cuts), subjects=plan.subjects,
+                picture_is_start=(i == 0 or i in cuts) and not swap, replace_subject=swap, head_only=head, subjects=plan.subjects,
                 dialogue=[{"cast": dlg_index.get(d["cast"], -1), "text": d["text"], "lang": d["lang"]}
                           for d in sc["dialogue"]])
             prompt = build_prompt(info)
@@ -195,7 +206,7 @@ class H3RefModTimeline:
             else:
                 scene_conds.append((cond[0][0], cond[0][1]))
             line = "scene {}: {} character(s){}".format(i + 1, len(plan.subjects), ", picture" if look else "")
-            unticked = sorted({d["cast"] for d in sc["dialogue"]
+            unticked = [] if pure_i2v else sorted({d["cast"] for d in sc["dialogue"]
                                if d["cast"] and d["cast"] not in dlg_index and cast_groups[d["cast"] - 1] is not None})
             if unticked:
                 names = ", ".join(dict.fromkeys(cast_name(cast[c - 1], cast_groups[c - 1]) for c in unticked))

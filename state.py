@@ -23,6 +23,9 @@ MAX_WORDS = 4000
 MAX_NAME = 512
 MAX_CAST = 16
 FITS = ("cut", "fit")
+# what a scene's picture is for: "swap" = the picture is the basis of the scene and the ticked RefMods take over its
+# subject(s); "i2v" = plain image to video, the picture is kept as it is and RefMods are not used in the scene
+PICMODES = ("swap", "head", "i2v")      # "head": the RefMods replace only the head, all else of the picture stays
 
 
 def _text(v, limit=MAX_WORDS):
@@ -79,6 +82,7 @@ def parse_state(raw):
             "dialogue": _dialogue(sc.get("dialogue"), len(cast)),
             "picture": pic,
             "fit": sc.get("fit") if sc.get("fit") in FITS else "cut",
+            "picmode": sc.get("picmode") if sc.get("picmode") in PICMODES else "swap",
             "x": to_unit(sc.get("x")), "y": to_unit(sc.get("y")),
             "cut": sc.get("cut") is True,
             "keep": sc.get("keep") is True,
@@ -86,9 +90,11 @@ def parse_state(raw):
         })
     if not scenes:
         scenes = [{"length": SCENE_DEFAULT_S, "words": "", "cast": [], "dialogue": [], "picture": None, "fit": "cut",
-                   "x": 0.5, "y": 0.5, "cut": False, "keep": False, "off": False}]
+                   "picmode": "swap", "x": 0.5, "y": 0.5, "cut": False, "keep": False, "off": False}]
     return {
-        "world": _text(d.get("world")), "soundscape": _text(d.get("soundscape")), "music": _text(d.get("music")),
+        # a global prompt is used only while its button is on (older timelines: on when they have text)
+        **{k: (_text(d.get(k)) if d.get(k + "_on", bool(_text(d.get(k)))) is True else "")
+           for k in ("world", "soundscape", "music")},
         "style": _text(d.get("style"), 40) or "live_action",
         "refmods_off": d.get("refmods_off") is True,       # master switch: ignore every RefMod
         "custom_w": max(0, min(4096, int(to_num(d.get("custom_w"), 0)))),

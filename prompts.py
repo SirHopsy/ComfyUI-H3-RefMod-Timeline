@@ -56,8 +56,7 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:]
 
 
-DEFAULT_SOUNDSCAPE = ("Soft room tone continues throughout, with the quiet sounds of fabric movement and light "
-                      "footsteps as the action unfolds.")
+DEFAULT_SOUNDSCAPE = "A very faint, soft background tone continues throughout, gentle and unobtrusive."
 DEFAULT_MUSIC = "N/A"
 DEFAULT_CAMERA = "The camera holds a static shot."
 
@@ -103,6 +102,8 @@ class SceneInfo:
     style: str = DEFAULT_STYLE      # key into STYLES
     picture_tag: str = ""           # "<Picture 1>" when the scene has a look picture, else ""
     picture_is_start: bool = True   # the picture opens this scene (else it only sets the look)
+    replace_subject: bool = False   # the picture is only the basis of the scene: its people are replaced by the Subjects
+    head_only: bool = False         # the Subjects replace only the head of the person in the picture, all else stays
     subjects: List[Subject] = field(default_factory=list)
     dialogue: list = field(default_factory=list)   # [{"cast": 0-based index into subjects or -1, "text", "lang"}]
 
@@ -257,21 +258,36 @@ def build_ref2va(info: SceneInfo) -> str:
     subjects = info.subjects
     for n, s in enumerate(subjects, 1):
         s.label = "<Subject {}>".format(n)
-    start = bool(info.picture_tag) and info.picture_is_start
-    env = "<Subject {}>".format(len(subjects) + 1) if info.picture_tag and not info.picture_is_start else ""
+    # head swap: the picture is NOT presented as a first frame to keep (the model would keep its face too); it is the
+    # body / setting reference, and the head comes only from the RefMod
+    head = bool(info.head_only and info.picture_tag and subjects)
+    start = bool(info.picture_tag) and info.picture_is_start and not head
+    env = "<Subject {}>".format(len(subjects) + 1) if info.picture_tag and not info.picture_is_start and not head else ""
     voiced = any(s.audio_tags for s in subjects)
 
     defs, ret = [], []
+    if head:
+        look = _tidy(info.world).rstrip(".")
+        defs.append("{} is the body, pose, clothing, setting and composition reference for [Shot 1]{}. The face and "
+                    "head of the person shown in {} are not used: they are replaced.".format(
+                        info.picture_tag, ", showing " + look if look else "", info.picture_tag))
     if start:
         look = _tidy(info.world).rstrip(".")
         defs.append("{} is the first frame of [Shot 1]{}.".format(
             info.picture_tag,
             ", showing " + look if look else ", defining the composition, setting and lighting of the opening"))
     for s in subjects:
-        s.face_only = start and bool(s.tags)
+        s.face_only = (start or head) and bool(s.tags)
     for s in subjects:
         dress = ", wearing " + _tidy(s.outfit).rstrip(".") if s.outfit else ""
-        if s.tags and s.face_only:
+        if s.tags and head:
+            keep = "body, pose, hands" + ("" if s.outfit else ", clothing") + ", setting, lighting and framing"
+            defs.append("{} is {}: {}'s face, hair and head are exactly those of {}, never those of the person shown "
+                        "in {}. {} has the {} of {}{}.".format(
+                            s.label, _who(s, s.label), s.name or "the character", _join(s.tags), info.picture_tag,
+                            s.name or "The character", keep, info.picture_tag,
+                            ", except for wearing " + _tidy(s.outfit).rstrip(".") if s.outfit else ""))
+        elif s.tags and s.face_only:
             keep = "body, pose and surroundings" if s.outfit else "body, pose, clothing and surroundings"
             defs.append("{} is {}, the person shown in {}, keeping their {} exactly as in {}{}; {} supplies only "
                         "their face and identity.".format(
@@ -284,14 +300,21 @@ def build_ref2va(info: SceneInfo) -> str:
             defs.append("{} is {}{}.".format(s.label, _who(s, "a character"), dress))
         for a in s.audio_tags:
             defs.append("{} is the voice-timbre reference for {}.".format(a, s.label))
-    if env:
+    if env and info.replace_subject and subjects:
+        defs.append("{} is the setting and composition shown in {}, with its framing, surroundings, lighting and "
+                    "colors. Anyone shown in {} is not in the video: {} {} their place, with their own faces, "
+                    "hair and bodies.".format(env, info.picture_tag, info.picture_tag,
+                                              _join([s.label for s in subjects]),
+                                              "takes" if len(subjects) == 1 else "take"))
+    elif env:
         defs.append("{} is the setting and composition shown in {}, with its framing, surroundings, lighting and "
                     "colors.".format(env, info.picture_tag))
 
     kinds = (["keyframe completion"] if start else []) + ["reference generation"] + (
         ["audio reference"] if voiced else [])
     who = _join([s.label for s in subjects]) or "the scene"
-    where = " in {}".format(env) if env else (", starting from {}".format(info.picture_tag) if start else "")
+    where = " in {}".format(env) if env else (", starting from {}".format(info.picture_tag) if start else (
+        ", with the body and setting of {}".format(info.picture_tag) if head else ""))
     summary = "[{}] The target video shows {}{}{}, told in one shot.".format(
         " + ".join(kinds), who, where,
         ", with their voices following their audio references" if voiced else "")
@@ -299,8 +322,17 @@ def build_ref2va(info: SceneInfo) -> str:
     if start:
         ret.append("{} ([Shot 1] first frame): fully_preserved - the supplied image remains the composition anchor, "
                    "retaining its framing, viewpoint, setting and lighting.".format(info.picture_tag))
+    if head:
+        ret.append("{} (appears in [Shot 1]): partially_preserved - the body, pose, hands, {}setting, lighting and "
+                   "framing are retained; the face and head of the person are not retained.".format(
+                       info.picture_tag, "" if any(s.outfit for s in subjects) else "clothing, "))
     for s in subjects:
         marker = retention_marker(s.strength)
+        if s.face_only and head:
+            ret.append("{} (appears in [Shot 1]): fully_preserved - {}'s face, hair and head follow {} and replace "
+                       "the head of the person in {}.".format(
+                           s.label, s.name or "the character", _join(s.tags), info.picture_tag))
+            continue
         if s.face_only:
             ret.append("{} (appears in [Shot 1]): fully_preserved - the body, pose, {}and surroundings of {} "
                        "are retained, with {}'s face following {}.".format(
@@ -320,6 +352,11 @@ def build_ref2va(info: SceneInfo) -> str:
     body = _body(info, subjects, True)
     if env:
         body = body.replace("[Shot 1] ", "[Shot 1] The scene takes place in {}. ".format(env), 1)
+    elif head:
+        body = body.replace("[Shot 1] ", "[Shot 1] The shot shows {}'s body and setting as in {}, with {} in place "
+                            "of the original person's head. ".format(
+                                subjects[0].label if len(subjects) == 1 else "the subjects", info.picture_tag,
+                                "their own head" if len(subjects) == 1 else "their own heads"), 1)
     elif start:
         body = body.replace("[Shot 1] ", "[Shot 1] The shot begins from {}. ".format(info.picture_tag), 1)
 

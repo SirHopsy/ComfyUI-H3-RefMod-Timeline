@@ -67,7 +67,8 @@ class KeepLast:
 def scene_sig(scenes):
     """Where each scene sits and what starts it: Keep may hold a scene only while these are the same as in the
     Run it keeps from (a changed length moves every border after it; a moved or new picture is another scene)."""
-    return [(round(float(s["length"]), 3), s["picture"] or "", tuple(s["cast"]), bool(s["cut"])) for s in scenes]
+    return [(round(float(s["length"]), 3), s["picture"] or "", tuple(s["cast"]), bool(s["cut"]),
+             s.get("picmode", "swap")) for s in scenes]
 
 
 RELEASE_TOKENS = 5         # default blend: 1 chunk, about 0.7 s of a kept scene next to a scene that is made new

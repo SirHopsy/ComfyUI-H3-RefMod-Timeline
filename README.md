@@ -14,7 +14,7 @@ It is based on the H3 Timeline node from ComfyUI-Pixaroma, reworked to take RefM
 - Works as plain text to video when there are no RefMods and no pictures.
 - Has a master On/Off switch for RefMods, so it can be used without them even with a loader connected.
 - Detects the RefMods loaded by a "Load H3 RefMods" node, lets you name each one and add an outfit and appearance, and lets you choose per scene who appears. Several RefMods of one person can be stacked into one character.
-- Accepts a picture per scene. The picture is the reference for that scene and the RefMods only help with the face (see below).
+- Accepts a picture per scene, with a mode for what the picture is for: plain image to video, or a basis for the scene where the RefMods replace the character or only the head (see Picture mode).
 - Writes each scene's prompt in the official MiniMax H3 prompt format.
 - Keeps scenes you like: tick keep, change the seed, and only the other scenes are made again.
 - Lets you pick portrait or landscape, a ratio, megapixels or a custom size, and a video style (live-action, documentary, anime, claymation and so on).
@@ -74,7 +74,7 @@ Use BasicGuider (CFG 1), as the example does. Do not also run the same RefMods t
 
 Video Settings. Portrait or landscape, then a ratio from that orientation's list, megapixels, and the resulting width x height. Typing a different width or height switches the ratio to Custom. Sizes snap to multiples of 32. The video style dropdown changes the look wording used in every prompt.
 
-Global Prompts & Sound. Three buttons: Scene, Ambient and Music. Each opens a text box that applies to every scene. Scene is the shared look and setting, Ambient is background sound, Music is the score. A dot on a button means it has text.
+Global Prompts & Sound. Three buttons: Scene, Ambient and Music. Each is a switch: green means on and shows its text box, which applies to every scene; grey means off, the box is hidden and its text is not used (it is kept for when you switch it back on). Scene is the shared look and setting, Ambient is background sound, Music is the score. The Scene text is left out of a scene whose picture is in one of the two replace modes (with ticked characters), because the picture already sets the setting and a written description of it would pull toward the picture's face. Ambient and Music still apply.
 
 RefMods. Every RefMod loaded by the connected loader shows up here. Give each a name (it defaults to the file name), and optionally an outfit and an appearance. A slot set to (none) or to strength 0 is not listed.
 
@@ -86,13 +86,13 @@ Timeline. Each scene has:
 - a length in seconds (4 or more)
 - a text box for what happens. Use a character's name and it becomes the right reference in the prompt.
 - a tick box per character. The label is the character's current name and changes as you rename them.
-- an optional picture, uploaded from the node. A scene without one says when it uses an earlier scene's picture.
+- an optional picture, uploaded from the node, with a picture mode dropdown (see Picture mode). The Crop button next to Upload/Replace (greyed out until a picture is added) opens a small editor: a box with the shape of the selected video size that you drag over the picture to choose what is used, a Center button, and a fill (crop) / fit (bars) choice (fit keeps the whole picture and adds black bars). A scene without a picture says when it uses an earlier scene's picture. In image to video mode the scene's character ticks are greyed out, because the RefMods are not used.
 - optional dialogue lines, each assigned to a character. Picking a speaker ticks them in the scene. A line from someone who is not ticked is spoken by an unnamed speaker, and the editor warns about it.
 - cut: start this scene as a clean cut instead of blending from the previous one
 - keep: hold this scene as the last run made it, so you can change the seed and redo only the others
 - off: leave the scene out
 
-The footer has the window length, the pre-roll of cut scenes, "RefMod with picture" (see Picture priority) and "keep blend" (see Keep).
+The footer has the window length, the pre-roll of cut scenes, "RefMod with picture" (no longer used, see Picture mode) and "keep blend" (see Keep).
 
 Ticks are remembered by RefMod file name, so reordering loader slots or reloading a workflow does not lose them.
 
@@ -102,7 +102,15 @@ Prompts. Each scene gets its own prompt, written to the official h3-prompt-writi
 
 References. For each scene the node encodes the prompt together with that scene's picture and ticked RefMods in one pass, following the same reference order as ComfyUI's own MiniMax H3 reference node (pictures, then videos, then audio). Because the tags in the text and the references the model sees come from the same step, they always match.
 
-Picture priority. When a scene has a picture, the RefMod strength is multiplied by a factor (default 0.5, "RefMod with picture" in the Timeline footer) and the prompt tells the model the person's body, pose and surroundings come from the picture while the RefMod supplies only the face. If you fill in an outfit for the character, that outfit replaces the picture's clothing. A picture carries into the scenes after it until another picture replaces it or a scene starts with a cut.
+Picture mode. A scene with a picture has a dropdown with three modes. A picture carries into the scenes after it, with its mode, until another picture replaces it or a scene starts with a cut.
+
+- Scene basis - replace character (default): the picture sets the setting, composition and lighting, and the ticked RefMods take over its subject at full strength. The prompt says anyone shown in the picture is not in the video and the RefMod characters take their place, with their own faces, hair and bodies. A scene with no ticked characters just uses the picture as the first frame.
+- Scene basis - replace head only: only the head changes. The picture is presented as the body, pose, clothing and setting reference, not as a first frame to keep (the model would keep its face too), and the prompt says the face and head come only from the RefMod, never from the person in the picture. An outfit filled in for the character is the one exception and replaces the picture's clothing.
+- Image to video: the picture is animated as it is. The scene's ticked RefMods are ignored (greyed out in the editor, so their ticks are kept if you switch back) and no RefMod references are attached.
+
+The "RefMod with picture" setting in the Timeline footer no longer changes anything: the replace modes always use the RefMods at full strength and image to video does not use them. It is only kept so older workflows still load.
+
+If the RefMod seems to be ignored in the replace modes, check the strength on the RefMod loader. A RefMod's strength is multiplied by its visual strength (0.80 x 0.40 = 0.32), and a weak RefMod loses against a full-strength picture. Set both to 1.0 to test.
 
 Sampling. ComfyUI still samples one latent for the whole clip. A model wrapper, adapted from ComfyUI-Pixaroma, runs the transformer over overlapping windows that follow your scenes. Each window reads its own scene's text and references, and the results are blended where windows overlap. Cut scenes switch cleanly at their border instead of blending. This is why a scene can show different characters from the one before it.
 

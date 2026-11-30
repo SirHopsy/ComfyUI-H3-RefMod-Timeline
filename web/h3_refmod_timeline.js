@@ -12,7 +12,7 @@ import { api } from "../../scripts/api.js";
 
 const NODE = "H3RefModTimeline";
 const MAX_SCENES = 12;
-const DEFAULT_SCENE = () => ({ length: 5, words: "", cast: [], dialogue: [], picture: null, fit: "cut", x: 0.5, y: 0.5,
+const DEFAULT_SCENE = () => ({ length: 5, words: "", cast: [], dialogue: [], picture: null, fit: "cut", picmode: "swap", x: 0.5, y: 0.5,
   cut: false, keep: false, off: false });
 
 // The Video style list comes from Python (prompts.STYLES, sent as the timeline input's `h3_styles` option), so the two
@@ -101,7 +101,16 @@ const CSS = `
 .h3tl .scene .h .grow{flex:1}
 .h3tl .tick{display:inline-flex;gap:5px;align-items:center;background:#1c2b26;border:1px solid #2f5a49;border-radius:14px;padding:2px 10px;cursor:pointer}
 .h3tl .tick input{margin:0;accent-color:#3fae83}
+.h3tl .unused .tick{background:#25262b;border-color:#3a3d46;color:#7b7f8c;opacity:.55;filter:grayscale(1)}
 .h3tl .muted{color:#8b90a0}
+.h3crop-back{position:fixed;inset:0;background:#000b;z-index:10000;display:flex;align-items:center;justify-content:center}
+.h3crop-dlg{background:#1b1d24;border:1px solid #3a3e4a;border-radius:10px;padding:14px;color:#d8dbe6;font:13px sans-serif;max-width:92vw;max-height:92vh;display:flex;flex-direction:column;gap:10px}
+.h3crop-dlg .bar{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.h3crop-dlg button{background:#2a2d38;color:#d8dbe6;border:1px solid #3a3e4a;border-radius:6px;padding:4px 12px;cursor:pointer}
+.h3crop-dlg button.primary{background:#2f5fcf;border-color:#5b8def}
+.h3crop-view{position:relative;align-self:center;line-height:0;user-select:none;touch-action:none;background:#111}
+.h3crop-view img{display:block;pointer-events:none}
+.h3crop-win{position:absolute;border:2px solid #5b8def;box-shadow:0 0 0 9999px #000a;cursor:move;box-sizing:border-box}
 .h3tl .thumb{width:44px;height:44px;object-fit:cover;border-radius:7px;border:1px solid #3a3e4a;background:#111}
 .h3tl .cast{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:6px;align-items:center}
 .h3tl .cast .look{grid-column:1/-1}
@@ -232,6 +241,8 @@ class Editor {
       style: String(d.style || "live_action"),
       refmods_off: d.refmods_off === true,
       world: String(d.world || ""), soundscape: String(d.soundscape || ""), music: String(d.music || ""),
+      // each global prompt is used only while its button is on (older workflows: on when they have text)
+      ...Object.fromEntries(["world", "soundscape", "music"].map((k) => [k + "_on", d[k + "_on"] === undefined ? !!String(d[k] || "").trim() : d[k + "_on"] === true])),
       cast: (Array.isArray(d.cast) ? d.cast : []).map((c) => ({ name: String(c?.name ?? ""), outfit: String(c?.outfit ?? ""), appearance: String(c?.appearance ?? ""), mod: String(c?.mod ?? "") })),
       scenes: (Array.isArray(d.scenes) ? d.scenes : []).slice(0, MAX_SCENES).map((sc) => ({
         ...DEFAULT_SCENE(), ...sc,
@@ -572,18 +583,83 @@ class Editor {
   /** Global Prompts & Sound: Scene / Ambient / Music buttons, each opens its own text field (closed by default). */
   promptSection(bind) {
     const st = this.state;
-    const open = (this.open ||= {});
     const bar = el("div", { class: "pills" });
     for (const [key, label] of PROMPT_FIELDS) {
-      const filled = !!st[key].trim();
-      bar.append(el("button", { class: (open[key] ? "on " : "") + (filled && !open[key] ? "has" : ""), title: filled ? "has text" : "empty",
-        textContent: label + (filled ? " \u25CF" : ""), onclick: () => { open[key] = !open[key]; this.render(); } }));
+      bar.append(el("button", { class: st[key + "_on"] ? "on" : "", title: st[key + "_on"] ? "on: used in every scene" : "off: not used",
+        textContent: label, onclick: () => { st[key + "_on"] = !st[key + "_on"]; this.save(); this.render(); } }));
     }
     const kids = [bar];
     for (const [key, , hint, rows] of PROMPT_FIELDS) {
-      if (open[key]) kids.push(el("div", { class: "lab sublabel" }, [SUBTITLES[key]]), bind(st, key, el("textarea", { rows, value: st[key], placeholder: hint })));
+      if (st[key + "_on"]) kids.push(el("div", { class: "lab sublabel" }, [SUBTITLES[key]]), bind(st, key, el("textarea", { rows, value: st[key], placeholder: hint })));
     }
     return this.section("Global Prompts & Sound", kids);
+  }
+
+  /** Crop editor: drag the box over the picture to choose which part the video frame shows. The box has the aspect
+   *  ratio of the selected video size; sc.x / sc.y (0..1) are where it sits in the room the picture leaves it. */
+  cropDialog(sc) {
+    const aw = this.aw, mw = this.mw, st = this.state;
+    const [W, H] = aw?.value === "Custom" ? [st.custom_w || 576, st.custom_h || 1024] : projected(aw?.value, mw?.value);
+    const frameAspect = W / H;
+    const back = el("div", { class: "h3crop-back" });
+    const close = () => { back.remove(); document.removeEventListener("keydown", onKey, true); this.save(); this.render(); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    back.addEventListener("pointerdown", (e) => { if (e.target === back) close(); });
+
+    const view = el("div", { class: "h3crop-view" });
+    const img = el("img", { src: this.thumbUrl(sc.picture) });
+    const win = el("div", { class: "h3crop-win" });
+    view.append(img, win);
+    const note = el("div", { class: "muted", style: "max-width:520px" });
+    let dims = null;
+    const layout = () => {
+      const nw = img.naturalWidth, nh = img.naturalHeight;
+      if (!nw || !nh) return;
+      const k = Math.min((window.innerWidth * 0.8) / nw, (window.innerHeight * 0.7) / nh);
+      const dw = Math.round(nw * k), dh = Math.round(nh * k);
+      img.style.width = dw + "px"; img.style.height = dh + "px";
+      let ww = dw, wh = dw / frameAspect;
+      if (wh > dh) { wh = dh; ww = dh * frameAspect; }
+      win.style.width = ww + "px"; win.style.height = wh + "px";
+      dims = { dw, dh, ww, wh };
+      place();
+    };
+    const place = () => {
+      if (!dims) return;
+      win.style.left = (dims.dw - dims.ww) * (sc.x ?? 0.5) + "px"; win.style.top = (dims.dh - dims.wh) * (sc.y ?? 0.5) + "px";
+    };
+    const refreshNote = () => {
+      note.textContent = `Video frame ${W}x${H}. ` + ((sc.fit || "cut") === "cut"
+        ? "Drag the box: only what is inside it is used."
+        : "The picture is set to 'fit (bars)', so it is not cropped. Switch it to 'fill (crop)' for the crop to apply.");
+      win.style.opacity = (sc.fit || "cut") === "cut" ? "1" : "0.4";
+    };
+    img.addEventListener("load", layout);
+    win.addEventListener("pointerdown", (e) => {
+      if (!dims) return;
+      e.preventDefault(); win.setPointerCapture(e.pointerId);
+      const sx = e.clientX, sy = e.clientY, x0 = sc.x ?? 0.5, y0 = sc.y ?? 0.5;
+      const move = (m) => {
+        const roomX = dims.dw - dims.ww, roomY = dims.dh - dims.wh;
+        if (roomX > 0.5) sc.x = clamp(x0 + (m.clientX - sx) / roomX, 0, 1);
+        if (roomY > 0.5) sc.y = clamp(y0 + (m.clientY - sy) / roomY, 0, 1);
+        place();
+      };
+      const up = () => { win.removeEventListener("pointermove", move); win.removeEventListener("pointerup", up); this.save(); };
+      win.addEventListener("pointermove", move); win.addEventListener("pointerup", up);
+    });
+    const fitSel = this.select([["cut", "fill (crop)"], ["fit", "fit (bars)"]], sc.fit || "cut", (v) => { sc.fit = v; this.save(); refreshNote(); });
+    const dlg = el("div", { class: "h3crop-dlg" }, [
+      el("div", {}, ["Crop - scene picture"]), view, note,
+      el("div", { class: "bar" }, [fitSel,
+        el("button", { textContent: "Center", onclick: () => { sc.x = 0.5; sc.y = 0.5; place(); this.save(); } }),
+        el("button", { class: "primary", textContent: "Done", onclick: close })]),
+    ]);
+    back.append(dlg);
+    document.body.append(back);
+    refreshNote();
+    if (img.complete) layout();
   }
 
   select(options, value, onchange) {
@@ -624,7 +700,11 @@ class Editor {
 
     // who is in the scene: one tickbox per character, labelled with the character's current name
     if (st.cast.length && !st.refmods_off) {
-      const row = el("div", { class: "row" }, [el("span", { class: "muted" }, ["In this scene:"])]);
+      // image to video (this scene's picture, or the one it carries on from): the RefMods are not used, so show them dimmed
+      const picSrc = sc.picture ? i : this.inheritedPicture(i);      // inheritedPicture() is null for a scene's own picture
+      const unused = picSrc !== null && st.scenes[picSrc].picmode === "i2v";
+      const row = el("div", { class: "row" + (unused ? " unused" : ""), title: unused ? "Not used: this scene is image to video" : "" },
+        [el("span", { class: "muted" }, [unused ? "In this scene (not used - image to video):" : "In this scene:"])]);
       this.characters().forEach((g) => {
         const cb = el("input", { type: "checkbox", checked: g.idxs.some((x) => sc.cast.includes(x)) });
         cb.addEventListener("change", () => {
@@ -647,9 +727,15 @@ class Editor {
       try { sc.picture = await this.upload(file.files[0]); this.save(); this.render(); }
       catch (e) { this.readout = "Upload failed: " + e.message; this.render(); }
     });
-    pic.append(el("span", { class: "muted" }, ["Picture:"]), el("button", { textContent: sc.picture ? "Replace…" : "Upload…", onclick: () => file.click() }), file);
+    pic.append(el("span", { class: "muted" }, ["Picture:"]), el("button", { textContent: sc.picture ? "Replace…" : "Upload…", onclick: () => file.click() }),
+      el("button", { textContent: "Crop", disabled: !sc.picture, title: sc.picture ? "Choose which part of the picture is used" : "Add a picture first",
+        style: sc.picture ? "" : "opacity:.4;cursor:not-allowed", onclick: () => this.cropDialog(sc) }), file);
     if (sc.picture) {
-      pic.append(this.select([["cut", "fill (crop)"], ["fit", "fit (bars)"]], sc.fit, (v) => { sc.fit = v; this.save(); }),
+      const modeSel = this.select([["swap", "scene basis - replace character"], ["head", "scene basis - replace head only"],
+        ["i2v", "image to video - RefMods not used"]],
+        sc.picmode || "swap", (v) => { sc.picmode = v; this.save(); this.render(); });
+      modeSel.title = "replace character: the picture sets the scene and the ticked RefMods take over its subject.\nreplace head only: only the head is swapped, body, clothing, pose and setting stay as in the picture.\nimage to video: the picture is animated as it is and the scene's RefMods are ignored.";
+      pic.append(modeSel,
         el("button", { textContent: "✕", title: "No picture", onclick: () => { sc.picture = null; this.save(); this.render(); } }));
     } else {
       const from = this.inheritedPicture(i);
