@@ -731,10 +731,9 @@ class Editor {
       el("button", { textContent: "Crop", disabled: !sc.picture, title: sc.picture ? "Choose which part of the picture is used" : "Add a picture first",
         style: sc.picture ? "" : "opacity:.4;cursor:not-allowed", onclick: () => this.cropDialog(sc) }), file);
     if (sc.picture) {
-      const modeSel = this.select([["swap", "scene basis - replace character"], ["head", "scene basis - replace head only"],
-        ["i2v", "image to video - RefMods not used"]],
-        sc.picmode || "swap", (v) => { sc.picmode = v; this.save(); this.render(); });
-      modeSel.title = "replace character: the picture sets the scene and the ticked RefMods take over its subject.\nreplace head only: only the head is swapped, body, clothing, pose and setting stay as in the picture.\nimage to video: the picture is animated as it is and the scene's RefMods are ignored.";
+      const modeSel = this.select([["swap", "image to video + RefMod (RefMod leads)"], ["i2v", "image to video (RefMods not used)"]],
+        sc.picmode === "i2v" ? "i2v" : "swap", (v) => { sc.picmode = v; this.save(); this.render(); });
+      modeSel.title = "image to video + RefMod: the picture is a visual guide for the setting, composition and lighting, and the ticked RefMods take over its subject and take priority.\nimage to video: the picture is animated as it is and the scene's RefMods are ignored.";
       pic.append(modeSel,
         el("button", { textContent: "✕", title: "No picture", onclick: () => { sc.picture = null; this.save(); this.render(); } }));
     } else {
